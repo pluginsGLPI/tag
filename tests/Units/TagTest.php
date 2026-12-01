@@ -43,6 +43,9 @@ use Search;
 use Symfony\Component\DomCrawler\Crawler;
 use Ticket;
 
+use function Safe\ob_get_clean;
+use function Safe\ob_start;
+
 final class TagTest extends TagTestCase
 {
     public function testCheckColorFieldAcceptsValidOrEmptyColor(): void

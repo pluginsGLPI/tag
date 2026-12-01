@@ -534,23 +534,16 @@ SQL;
         }
 
         // process actions
-<<<<<<< HEAD
-        $existing_tags_ids = array_column(
-            $tag_item->find(['items_id' => $item->getID(), 'itemtype' => $item::class]),
-            'plugin_tag_tags_id',
-        );
-=======
         $existing_tags_ids = [];
         $existing_iterator = $DB->request([
             'SELECT' => ['plugin_tag_tags_id'],
             'FROM'   => self::getTable(),
-            'WHERE'  => ['items_id' => $item->getID(), 'itemtype' => $item->getType()],
+            'WHERE'  => ['items_id' => $item->getID(), 'itemtype' => $item::class],
         ]);
         foreach ($existing_iterator as $existing_tag) {
             $existing_tags_ids[] = $existing_tag['plugin_tag_tags_id'];
         }
 
->>>>>>> 725e313 (fix(core): reduce SQL queries on forms, init and the tag Associated items tab (#404))
         $added_tags_ids   = array_diff($tag_values, $existing_tags_ids);
         $removed_tags_ids = $delete_existing_tags ? array_diff($existing_tags_ids, $tag_values) : [];
         if (!Session::isCron()) {

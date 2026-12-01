@@ -277,19 +277,13 @@ SQL;
             $migration->migrationOneTable($table);
 
             $datas = getAllDataFromTable($table, ['NOT' => ['type_menu' => null]]);
-<<<<<<< HEAD
-            foreach ($datas as $data) {
-                $itemtypes = $CFG_GLPI['plugin_tag_itemtypes'][$data['type_menu']] ?? [];
-                $DB->update($table, ['type_menu' => json_encode($itemtypes)], ['id' => $data['id']]);
-=======
-            if (!empty($datas)) {
+            if ($datas !== []) {
                 foreach ($datas as $data) {
                     $itemtypes = $CFG_GLPI['plugin_tag_itemtypes'][$data['type_menu']] ?? [];
                     $DB->update($table, ['type_menu' => json_encode($itemtypes)], ['id' => $data['id']]);
                 }
 
                 self::resetActiveTagsItemtypes();
->>>>>>> 725e313 (fix(core): reduce SQL queries on forms, init and the tag Associated items tab (#404))
             }
         }
 
