@@ -256,4 +256,29 @@ final class TagTest extends TagTestCase
         $this->assertTrue($tag->getFromDB($tag->getID()));
         $this->assertSame($root_id, $tag->fields['entities_id']);
     }
+
+    public function testShowForItemDisplaysTheTagsFieldOncePerItem(): void
+    {
+        $this->loginAs(['login' => 'glpi', 'pass' => 'glpi']);
+        $this->createTag('OncePerItemTag');
+
+        $ticket = $this->createItem(Ticket::class, [
+            'name'        => 'Ticket with a form hook called twice',
+            'content'     => 'Ticket with a form hook called twice',
+            'entities_id' => $this->getTestRootEntity(true),
+        ]);
+        $other_ticket = Ticket::getById($ticket->getID());
+
+        ob_start();
+        PluginTagTag::showForItem(['item' => $ticket]);
+        PluginTagTag::showForItem(['item' => $ticket]);
+        $same_item_html = ob_get_clean();
+
+        ob_start();
+        PluginTagTag::showForItem(['item' => $other_ticket]);
+        $other_item_html = ob_get_clean();
+
+        $this->assertCount(1, (new Crawler($same_item_html))->filter('select[name="_plugin_tag_tag_values[]"]'));
+        $this->assertCount(1, (new Crawler($other_item_html))->filter('select[name="_plugin_tag_tag_values[]"]'));
+    }
 }
