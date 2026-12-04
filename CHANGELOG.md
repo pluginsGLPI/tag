@@ -20,7 +20,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Fix search crash when the "Tags - Entity" column is displayed
 - Fix tag associate item
 - Fix lint by applying GLPI shared coding standards
-- Fix tags left in a deleted entity: declare their entity relation so it is checked and replaced on entity deletion
 - Fix tag search criterion matching items of other types sharing the same ID
 - Improve performance: no more database queries on each page load, fewer queries when displaying an item with many tags, faster "Associated items" tab of a tag (new index on the tag of the links), lighter entity tags and tag save requests
 
