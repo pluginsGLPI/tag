@@ -31,6 +31,7 @@
 namespace GlpiPlugin\Tag\Tests\Units;
 
 use Computer;
+use Config;
 use DBmysql;
 use Entity;
 use Glpi\Search\SearchOption;
@@ -264,5 +265,93 @@ final class TagTest extends TagTestCase
 
         $this->assertCount(1, (new Crawler($same_item_html))->filter('select[name="_plugin_tag_tag_values[]"]'));
         $this->assertCount(1, (new Crawler($other_item_html))->filter('select[name="_plugin_tag_tag_values[]"]'));
+    }
+
+    public static function tagsLocationProvider(): iterable
+    {
+        yield 'top of the form' => ['0', false];
+        yield 'bottom of the form' => ['1', true];
+    }
+
+    #[DataProvider('tagsLocationProvider')]
+    public function testTagsFieldIsDisplayedOnlyAtTheConfiguredLocation(string $tags_location, bool $displayed_at_bottom): void
+    {
+        $this->loginAs(['login' => 'glpi', 'pass' => 'glpi']);
+        $this->createTag('LocationTag');
+        Config::setConfigurationValues('plugin:Tag', ['tags_location' => $tags_location]);
+
+        $ticket = $this->createItem(Ticket::class, [
+            'name'        => 'Ticket with a configured tags location',
+            'content'     => 'Ticket with a configured tags location',
+            'entities_id' => $this->getTestRootEntity(true),
+        ]);
+
+        ob_start();
+        PluginTagTag::showForItemAtTop(['item' => $ticket]);
+        $top_html = ob_get_clean();
+
+        ob_start();
+        PluginTagTag::showForItemAtBottom(['item' => $ticket]);
+        $bottom_html = ob_get_clean();
+
+        $displayed_html = $displayed_at_bottom ? $bottom_html : $top_html;
+        $hidden_html    = $displayed_at_bottom ? $top_html : $bottom_html;
+
+        $this->assertSame('', $hidden_html);
+        $this->assertCount(1, (new Crawler($displayed_html))->filter('select[name="_plugin_tag_tag_values[]"]'));
+    }
+
+    public function testCanItemtypeFollowsTagChangesWithinTheRequest(): void
+    {
+        $this->login();
+        $this->assertFalse(PluginTagTag::canItemtype(Computer::class));
+
+        $tag_id = $this->createTag('MemoizedTag', ['Ticket']);
+        $this->assertTrue(PluginTagTag::canItemtype(Ticket::class));
+        $this->assertFalse(PluginTagTag::canItemtype(Computer::class));
+
+        $this->updateItem(PluginTagTag::class, $tag_id, ['type_menu' => ['Computer']], ['type_menu']);
+        $this->assertTrue(PluginTagTag::canItemtype(Computer::class));
+        $this->assertFalse(PluginTagTag::canItemtype(Ticket::class));
+
+        $this->updateItem(PluginTagTag::class, $tag_id, ['is_active' => 0]);
+        $this->assertFalse(PluginTagTag::canItemtype(Computer::class));
+
+        $this->updateItem(PluginTagTag::class, $tag_id, ['is_active' => 1]);
+        $this->assertTrue(PluginTagTag::canItemtype(Computer::class));
+
+        $this->assertTrue((new PluginTagTag())->delete(['id' => $tag_id], true));
+        $this->assertFalse(PluginTagTag::canItemtype(Computer::class));
+    }
+
+    public function testGetTagForEntityNameRendersTheEntityTags(): void
+    {
+        global $DB;
+
+        $this->login();
+
+        $entity = getItemByTypeName(Entity::class, '_test_child_1');
+        $plain_tag_id = $this->createTag('PlainEntityTag', ['Entity']);
+        $html_tag_id  = $this->createTag('<b>HtmlEntityTag</b>', ['Entity']);
+        $this->updateItem(PluginTagTag::class, $plain_tag_id, ['color' => '#FF0000']);
+        $purged_tag_id = $this->createTag('PurgedEntityTag', ['Entity']);
+
+        foreach ([$plain_tag_id, $html_tag_id, $purged_tag_id] as $tag_id) {
+            $DB->insert(PluginTagTagItem::getTable(), [
+                'plugin_tag_tags_id' => $tag_id,
+                'itemtype'           => Entity::class,
+                'items_id'           => $entity->getID(),
+            ]);
+        }
+
+        $DB->delete(PluginTagTag::getTable(), ['id' => $purged_tag_id]);
+
+        $output = PluginTagTag::getTagForEntityName($entity->fields['completename']);
+
+        $badges = (new Crawler($output))->filter('span.tag_choice');
+        $this->assertSame(['PlainEntityTag', '<b>HtmlEntityTag</b>'], $badges->each(fn(Crawler $badge) => trim($badge->text())));
+        $this->assertStringContainsString('background-color: #FF0000', (string) $badges->eq(0)->attr('style'));
+        $this->assertStringContainsString('background-color: #DDDDDD', (string) $badges->eq(1)->attr('style'));
+        $this->assertStringNotContainsString('<b>HtmlEntityTag</b>', $output);
     }
 }
