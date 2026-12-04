@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Fix lint by applying GLPI shared coding standards
 - Fix tags left in a deleted entity: declare their entity relation so it is checked and replaced on entity deletion
 - Fix tag search criterion matching items of other types sharing the same ID
+- Improve performance: no more database queries on each page load, fewer queries when displaying an item with many tags, faster "Associated items" tab of a tag (new index on the tag of the links), lighter entity tags and tag save requests
 
 ## [2.15.0] - 2026-10-06
 
@@ -33,8 +34,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - CI: fix Psalm cache directory, declare a unique composer autoloader suffix
 - Fix error when updating a ticket without creation date (e.g. entity transfer)
-- Fix tags left in a deleted entity: declare their entity relation so it is checked and replaced on entity deletion
-- Improve performance: no more database queries on each page load, fewer queries when displaying an item with many tags, faster "Associated items" tab of a tag (new index on the tag of the links), lighter entity tags and tag save requests
 
 ## [2.14.8] - 2026-09-30
 
