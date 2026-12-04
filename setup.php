@@ -39,7 +39,11 @@ use GlpiPlugin\Webapplications\Webapplication;
 
 use function Safe\define;
 
+<<<<<<< HEAD
 define('PLUGIN_TAG_VERSION', '2.15.0');
+=======
+define('PLUGIN_TAG_VERSION', '2.14.9');
+>>>>>>> 1f54725 (2.14.9 (#420))
 
 // Minimal GLPI version, inclusive
 define("PLUGIN_TAG_MIN_GLPI", "12.0.0");
