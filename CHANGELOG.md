@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Add a "Tags" criterion to ticket, change and problem rules
+- Add the "Add tags" action to change and problem rules
+
 ## [2.14.9] - 2026-12-04
 
 ### Changed

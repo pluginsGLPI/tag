@@ -363,13 +363,16 @@ function plugin_tag_post_init()
         $PLUGIN_HOOKS[Hooks::PRE_ITEM_PURGE]['tag'][$itemtype]  = ['PluginTagTagItem', 'purgeItem'];
     }
 
-    // Always define hook for tickets
-    // Needed for rules to function properly when a ticket is created from a mail
-    // collector
-    $PLUGIN_HOOKS[Hooks::ITEM_ADD]['tag'][Ticket::getType()]        = ['PluginTagTagItem', 'updateItem'];
-    $PLUGIN_HOOKS[Hooks::ITEM_UPDATE]['tag'][Ticket::getType()]     = ['PluginTagTagItem', 'updateItem'];
-    $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['tag'][Ticket::getType()]     = ['PluginTagTagItem', 'updateItem'];
-    $PLUGIN_HOOKS[Hooks::PRE_ITEM_PURGE]['tag'][Ticket::getType()]  = ['PluginTagTagItem', 'purgeItem'];
+    // Always define hooks for ITIL objects handled by rules
+    // Needed for rules to function properly when the item is created from a mail
+    // collector or a form
+    foreach (PluginTagTag::RULE_TYPES as $rule_type) {
+        $itil_itemtype = $rule_type::getItemtype();
+        $PLUGIN_HOOKS[Hooks::ITEM_ADD]['tag'][$itil_itemtype]        = ['PluginTagTagItem', 'updateItem'];
+        $PLUGIN_HOOKS[Hooks::ITEM_UPDATE]['tag'][$itil_itemtype]     = ['PluginTagTagItem', 'updateItem'];
+        $PLUGIN_HOOKS[Hooks::PRE_ITEM_UPDATE]['tag'][$itil_itemtype]     = ['PluginTagTagItem', 'updateItem'];
+        $PLUGIN_HOOKS[Hooks::PRE_ITEM_PURGE]['tag'][$itil_itemtype]  = ['PluginTagTagItem', 'purgeItem'];
+    }
 
     // Always define hook for Form (GLPI 11 namespace class)
     // Needed because getCurrentItemtype() doesn't handle namespaces correctly
@@ -385,7 +388,7 @@ function plugin_tag_rule_matched($params = [])
 {
     // Ensure tags are added when only actors are updated, as actor updates are processed in post_add
     if (
-        $params['sub_type'] == RuleTicket::class
+        in_array($params['sub_type'], PluginTagTag::RULE_TYPES, true)
         && !empty($params['output'])
         && isset($params['output']['id'])
         && (
@@ -393,10 +396,10 @@ function plugin_tag_rule_matched($params = [])
             || isset($params['output']["_additional_tags_from_rules"])
         )
     ) {
-        $ticket = new Ticket();
-        if ($ticket->getFromDB($params['output']['id'])) {
-            $ticket->input = array_merge($ticket->input, $params['output']);
-            PluginTagTagItem::updateItem($ticket);
+        $item = getItemForItemtype($params['sub_type']::getItemtype());
+        if ($item->getFromDB($params['output']['id'])) {
+            $item->input = array_merge($item->input, $params['output']);
+            PluginTagTagItem::updateItem($item);
         }
     }
 }
@@ -405,18 +408,63 @@ function plugin_tag_getRuleActions($params = [])
 {
     $actions = [];
 
-    if ($params['rule_itemtype'] === "RuleTicket") {
+    if (in_array($params['rule_itemtype'], PluginTagTag::RULE_TYPES, true)) {
+        $itemtype = $params['rule_itemtype']::getItemtype();
         $actions['_plugin_tag_tag_from_rules'] = [
             'name'  => __s("Add tags", 'tag'),
             'type'  => 'dropdown',
             'table' => PluginTagTag::getTable(),
             'force_actions' => ['assign', 'append'],
             'appendto' => '_additional_tags_from_rules',
-            'condition' => ['type_menu' => ['LIKE', '%\"Ticket\"%']],
+            'condition' => ['type_menu' => ['LIKE', '%\"' . $itemtype . '\"%']],
         ];
     }
 
     return $actions;
+}
+
+function plugin_tag_getRuleCriteria($params = [])
+{
+    $criteria = [];
+
+    if (in_array($params['rule_itemtype'], PluginTagTag::RULE_TYPES, true)) {
+        $itemtype = $params['rule_itemtype']::getItemtype();
+        $criteria['_plugin_tag_tags_id'] = [
+            'name'      => PluginTagTag::getTypeName(Session::getPluralNumber()),
+            'type'      => 'dropdown',
+            'table'     => PluginTagTag::getTable(),
+            'field'     => 'name',
+            'linkfield' => '_plugin_tag_tags_id',
+            'condition' => ['type_menu' => ['LIKE', '%\"' . $itemtype . '\"%']],
+        ];
+    }
+
+    return $criteria;
+}
+
+/**
+ * Provide the tags of the processed item to the "Tags" rule criterion.
+ * Tags sent with the item win; otherwise, on update, the stored tags are used.
+ */
+function plugin_tag_ruleCollectionPrepareInputDataForProcess($params = [])
+{
+    if (!in_array($params['rule_itemtype'] ?? null, PluginTagTag::RULE_TYPES, true)) {
+        return [];
+    }
+
+    $input = $params['values']['input'] ?? [];
+    if (isset($input['_plugin_tag_tag_values'])) {
+        $tags_ids = (array) $input['_plugin_tag_tag_values'];
+    } elseif (!empty($input['id'])) {
+        $tags_ids = array_column((new PluginTagTagItem())->find([
+            'itemtype' => $params['rule_itemtype']::getItemtype(),
+            'items_id' => $input['id'],
+        ]), 'plugin_tag_tags_id');
+    } else {
+        $tags_ids = [];
+    }
+
+    return ['_plugin_tag_tags_id' => array_values($tags_ids)];
 }
 
 /**

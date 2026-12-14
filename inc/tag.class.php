@@ -44,6 +44,9 @@ class PluginTagTag extends CommonDropdown
 
     public const S_OPTION = 10500;
 
+    /** Rule types where tags can be used as criterion and action */
+    public const RULE_TYPES = [RuleTicket::class, RuleChange::class, RuleProblem::class];
+
     public static $rightname = 'plugin_tag_tag';
 
     /**

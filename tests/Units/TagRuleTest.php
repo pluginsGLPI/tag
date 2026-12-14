@@ -30,13 +30,19 @@
 
 namespace GlpiPlugin\Tag\Tests\Units;
 
+use Glpi\Tests\RuleBuilder;
 use GlpiPlugin\Tag\Tests\TagTestCase;
+use Change;
+use CommonITILObject;
 use Group;
 use Group_User;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Problem;
 use Rule;
 use RuleAction;
+use RuleChange;
 use RuleCriteria;
+use RuleProblem;
 use RuleTicket;
 use Ticket;
 
@@ -444,6 +450,139 @@ final class TagRuleTest extends TagTestCase
 
         $this->isItemNotTagged($ticket, $tag1);
         $this->isItemTagged($ticket, $tag2);
+    }
+
+    public function testTagCriterionOnAdd(): void
+    {
+        $this->login();
+
+        $tag = $this->createTag('CriterionTag');
+        $this->createRule(
+            (new RuleBuilder('Tag criterion'))
+                ->setEntity(0)
+                ->setCondtion(RuleTicket::ONADD)
+                ->addCriteria('_plugin_tag_tags_id', Rule::PATTERN_IS, $tag)
+                ->addAction('assign', 'urgency', 5),
+        );
+
+        $tagged = $this->createTicket([
+            'name' => 'Tagged ticket',
+            'content' => 'Content',
+            '_plugin_tag_tag_values' => [$tag],
+        ]);
+        $this->assertSame(5, (int) $tagged->fields['urgency']);
+
+        $untagged = $this->createTicket([
+            'name' => 'Untagged ticket',
+            'content' => 'Content',
+        ]);
+        $this->assertNotSame(5, (int) $untagged->fields['urgency']);
+    }
+
+    public function testTagCriterionOnUpdateUsesStoredTags(): void
+    {
+        $this->login();
+
+        $tag = $this->createTag('CriterionTag');
+
+        $tagged = $this->createTicket([
+            'name' => 'Tagged ticket',
+            'content' => 'Initial content',
+            '_plugin_tag_tag_values' => [$tag],
+        ]);
+        $untagged = $this->createTicket([
+            'name' => 'Untagged ticket',
+            'content' => 'Initial content',
+        ]);
+
+        $_SESSION['glpi_currenttime'] = date('Y-m-d H:i:s', strtotime($_SESSION['glpi_currenttime']) + 60);
+
+        $this->createRule(
+            (new RuleBuilder('Tag criterion on update'))
+                ->setEntity(0)
+                ->setCondtion(RuleTicket::ONUPDATE)
+                ->addCriteria('content', Rule::PATTERN_CONTAIN, 'Updated')
+                ->addCriteria('_plugin_tag_tags_id', Rule::PATTERN_IS, $tag)
+                ->addAction('assign', 'urgency', 5),
+        );
+
+        foreach ([$tagged, $untagged] as $ticket) {
+            $this->updateTicket($ticket->getID(), ['content' => 'Updated content']);
+            $ticket->getFromDB($ticket->getID());
+        }
+
+        $this->assertSame(5, (int) $tagged->fields['urgency']);
+        $this->assertNotSame(5, (int) $untagged->fields['urgency']);
+        $this->isItemTagged($tagged, $tag);
+    }
+
+    public function testTagCriterionIsNot(): void
+    {
+        $this->login();
+
+        $tag = $this->createTag('CriterionTag');
+        $other_tag = $this->createTag('OtherTag');
+        $this->createRule(
+            (new RuleBuilder('Tag criterion is not'))
+                ->setEntity(0)
+                ->setCondtion(RuleTicket::ONADD)
+                ->addCriteria('_plugin_tag_tags_id', Rule::PATTERN_IS_NOT, $tag)
+                ->addAction('assign', 'urgency', 5),
+        );
+
+        $tagged = $this->createTicket([
+            'name' => 'Tagged ticket',
+            'content' => 'Content',
+            '_plugin_tag_tag_values' => [$other_tag, $tag],
+        ]);
+        $this->assertNotSame(5, (int) $tagged->fields['urgency']);
+
+        $other = $this->createTicket([
+            'name' => 'Other ticket',
+            'content' => 'Content',
+            '_plugin_tag_tag_values' => [$other_tag],
+        ]);
+        $this->assertSame(5, (int) $other->fields['urgency']);
+    }
+
+    public static function itilRuleTypesProvider(): iterable
+    {
+        yield 'change' => [RuleChange::class, Change::class];
+        yield 'problem' => [RuleProblem::class, Problem::class];
+    }
+
+    /**
+     * @param class-string<Rule> $rule_type
+     * @param class-string<CommonITILObject> $itemtype
+     */
+    #[DataProvider('itilRuleTypesProvider')]
+    public function testRuleActionAndCriterionOnOtherItilObjects(string $rule_type, string $itemtype): void
+    {
+        $this->login();
+
+        $rule_tag = $this->createTag('RuleTag', [$itemtype]);
+        $criterion_tag = $this->createTag('CriterionTag', [$itemtype]);
+        $this->createRule(
+            (new RuleBuilder('Tag rule', $rule_type))
+                ->setEntity(0)
+                ->setCondtion($rule_type::ONADD)
+                ->addCriteria('_plugin_tag_tags_id', Rule::PATTERN_IS, $criterion_tag)
+                ->addAction('assign', '_plugin_tag_tag_from_rules', $rule_tag),
+        );
+
+        $item = $this->createItem($itemtype, [
+            'name' => 'Tagged item',
+            'content' => 'Content',
+            '_plugin_tag_tag_values' => [$criterion_tag],
+        ]);
+        $this->isItemTagged($item, $criterion_tag);
+        $this->isItemTagged($item, $rule_tag);
+
+        $untagged = $this->createItem($itemtype, [
+            'name' => 'Untagged item',
+            'content' => 'Content',
+        ]);
+        $this->isItemNotTagged($untagged, $rule_tag);
     }
 
     private function createTagRule(

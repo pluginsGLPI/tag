@@ -164,7 +164,7 @@ function plugin_init_tag()
         Plugin::registerClass('PluginTagProfile', ['addtabon' => ['Profile']]);
         Plugin::registerClass('PluginTagConfig', ['addtabon' => 'Config']);
 
-        $PLUGIN_HOOKS['use_rules']['tag']      = ['RuleTicket'];
+        $PLUGIN_HOOKS['use_rules']['tag']      = PluginTagTag::RULE_TYPES;
 
         // Register tag question type
         plugin_tag_register_plugin_types();
