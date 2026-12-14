@@ -514,25 +514,7 @@ SQL;
         }
 
         // create new values
-        $tag_values = empty($item->input["_plugin_tag_tag_values"])
-         ? []
-         : $item->input["_plugin_tag_tag_values"];
-        $tag_from_rules = empty($item->input["_plugin_tag_tag_from_rules"])
-         ? []
-         : [$item->input["_plugin_tag_tag_from_rules"]];
-        $additional_tags_from_rules = empty($item->input["_additional_tags_from_rules"])
-        ? []
-        : $item->input["_additional_tags_from_rules"];
-        if (!is_array($tag_values)) {
-            // Business rule engine will add value as a unique string that must be converted to array.
-            $tag_values = [$tag_values];
-        }
-
-        if (!Session::isCron()) {
-            $tag_values = self::keepVisibleTags($tag_values);
-        }
-
-        $tag_values = array_merge($tag_values, $tag_from_rules, $additional_tags_from_rules);
+        $tag_values = self::getTagValuesFromInput($item);
 
         foreach ($tag_values as &$tag_value) {
             if (str_contains((string) $tag_value, "newtag_")) {
@@ -586,6 +568,33 @@ SQL;
      *
      *
      */
+    /**
+     * Tag values sent with the item: the form values the user can see, then the rules values.
+     * Values prefixed with "newtag_" are tags still to be created.
+     */
+    public static function getTagValuesFromInput(CommonDBTM $item): array
+    {
+        $tag_values = empty($item->input["_plugin_tag_tag_values"])
+         ? []
+         : $item->input["_plugin_tag_tag_values"];
+        $tag_from_rules = empty($item->input["_plugin_tag_tag_from_rules"])
+         ? []
+         : [$item->input["_plugin_tag_tag_from_rules"]];
+        $additional_tags_from_rules = empty($item->input["_additional_tags_from_rules"])
+        ? []
+        : $item->input["_additional_tags_from_rules"];
+        if (!is_array($tag_values)) {
+            // Business rule engine will add value as a unique string that must be converted to array.
+            $tag_values = [$tag_values];
+        }
+
+        if (!Session::isCron()) {
+            $tag_values = self::keepVisibleTags($tag_values);
+        }
+
+        return array_merge($tag_values, $tag_from_rules, $additional_tags_from_rules);
+    }
+
     private static function keepVisibleTags(array $tag_values): array
     {
         $tag = new PluginTagTag();

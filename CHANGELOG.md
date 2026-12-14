@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Add the tags of tickets, changes and problems to their notification templates
+
 ## [2.14.9] - 2026-12-04
 
 ### Changed

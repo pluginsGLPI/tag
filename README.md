@@ -14,6 +14,7 @@
 * Tags are displayed and editable in the object form header (just below title)
 * You can search for tags and display them in objects lists
 * You can display a report from associated objects in administration
+* Tags of tickets, changes and problems can be used in their notification templates: `##tag.names##` (comma separated), or `##FOREACHtags## ##tag.name## ##tag.color## ##ENDFOREACHtags##`. GLPI does not list plugin variables in the template editor, so type them in the template.
 
 * Download : https://github.com/PluginsGLPI/tag/releases
 

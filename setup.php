@@ -166,6 +166,11 @@ function plugin_init_tag()
 
         $PLUGIN_HOOKS['use_rules']['tag']      = ['RuleTicket'];
 
+        // Tags of the item in ticket, change and problem notifications
+        foreach ([Ticket::class, Change::class, Problem::class] as $itemtype) {
+            $PLUGIN_HOOKS[Hooks::ITEM_GET_DATA]['tag'][NotificationTarget::getInstanceClass($itemtype)] = 'plugin_tag_getNotificationData';
+        }
+
         // Register tag question type
         plugin_tag_register_plugin_types();
     }

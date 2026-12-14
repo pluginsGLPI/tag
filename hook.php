@@ -29,6 +29,7 @@
  */
 
 use Glpi\Cache\CacheManager;
+use Glpi\DBAL\QuerySubQuery;
 use Glpi\Form\Form;
 use Glpi\Plugin\Hooks;
 
@@ -399,6 +400,56 @@ function plugin_tag_rule_matched($params = [])
             PluginTagTagItem::updateItem($ticket);
         }
     }
+}
+
+/**
+ * Add the tags of the notified item to the notification template data:
+ * ##tag.names## (comma separated) and ##FOREACHtags## ##tag.name## ##tag.color## ##ENDFOREACHtags##.
+ */
+function plugin_tag_getNotificationData(NotificationTarget $target): void
+{
+    /** @var DBmysql $DB */
+    global $DB;
+
+    $item = $target->obj;
+    if (!$item instanceof CommonDBTM || $item->isNewItem()) {
+        return;
+    }
+
+    $tags_criteria = [
+        'id' => new QuerySubQuery([
+            'SELECT' => 'plugin_tag_tags_id',
+            'FROM'   => PluginTagTagItem::getTable(),
+            'WHERE'  => ['itemtype' => $item::class, 'items_id' => $item->getID()],
+        ]),
+    ];
+    // On creation, the "new" notification is raised before the tags of the item are saved (item_add hook)
+    // shortcut: tags typed as new ("newtag_") are created after the notification and are not listed
+    $pending_tags_ids = array_values(array_filter(PluginTagTagItem::getTagValuesFromInput($item), is_numeric(...)));
+    if ($pending_tags_ids !== []) {
+        $tags_criteria = ['OR' => [$tags_criteria, ['id' => $pending_tags_ids]]];
+    }
+
+    $tags = [];
+    $iterator = $DB->request([
+        'SELECT' => ['name', 'color'],
+        'FROM'   => PluginTagTag::getTable(),
+        'WHERE'  => $tags_criteria,
+        'ORDER'  => 'name',
+    ]);
+    foreach ($iterator as $row) {
+        $tags[] = [
+            '##tag.name##'  => $row['name'],
+            '##tag.color##' => $row['color'],
+        ];
+    }
+
+    $target->data['##lang.tag.names##'] = PluginTagTag::getTypeName(Session::getPluralNumber());
+    $target->data['##lang.tag.name##']  = __('Name');
+    $target->data['##lang.tag.color##'] = __('Color');
+    $target->data['##tag.names##']      = implode(', ', array_column($tags, '##tag.name##'));
+    // @phpstan-ignore assign.propertyType (core declares $data without the lists used by FOREACH blocks)
+    $target->data['tags']               = $tags;
 }
 
 function plugin_tag_getRuleActions($params = [])
