@@ -109,6 +109,8 @@ function plugin_tag_getAddSearchOptionsNew($itemtype)
                 'joinparams' => [
                     'jointype' => 'itemtype_item',
                     'specific_itemtype' => $itemtype,
+                    // Also applied by the core in the `use_subquery` WHERE clause, which ignores `specific_itemtype`
+                    'condition' => ['NEWTABLE.itemtype' => $itemtype],
                     'beforejoin' => [
                         'table' => getTableForItemType($itemtype),
                     ],
@@ -248,6 +250,20 @@ function plugin_tag_addWhere($link, $nott, $itemtype, $id, $val, $searchtype)
 function plugin_tag_getDropdown()
 {
     return ['PluginTagTag' => PluginTagTag::getTypeName(2)];
+}
+
+/**
+ * Declare foreign keys to core tables, so that core usage checks and replacements take them into account
+ *
+ * @return array
+ */
+function plugin_tag_getDatabaseRelations()
+{
+    return [
+        'glpi_entities' => [
+            'glpi_plugin_tag_tags' => 'entities_id',
+        ],
+    ];
 }
 
 /**
